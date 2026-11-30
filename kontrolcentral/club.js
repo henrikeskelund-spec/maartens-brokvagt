@@ -73,18 +73,72 @@ function action(button,role,statusField,run){
     finally{actions.forEach(item=>{item.disabled=false})}
   });
 }
-action('read','member','memberStatus',async code=>{
-  const list=byId('reports');
-  list.replaceChildren();
-  const {reports}=await api('/club/reports',{code});
-  const dateFormat=new Intl.DateTimeFormat('da-DK',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Copenhagen'});
-  for(const report of reports){
-    const item=document.createElement('li');
-    item.textContent='Melding modtaget '+dateFormat.format(report.created_at);
-    list.append(item);
-  }
-  return reports.length?'Meldinger fra Kammerat Mårten':'Der er endnu ingen meldinger.';
+const stages=['pending','contacted','examined','hospital','booked','operated','fit'];
+const labels={pending:'Afventer registrering',contacted:'Lægekonsultation registreret',examined:'Forundersøgelse registreret',hospital:'Hospital kontaktet',booked:'Operationsdato fastlagt',operated:'Operation gennemført',fit:'Tilbage i kampform',watching:'Afventning aftalt med lægen'};
+const dateFormat=new Intl.DateTimeFormat('da-DK',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Copenhagen'});
+let refreshing=false;
+async function refresh(code){
+  if(refreshing)return;
+  refreshing=true;
+  try{
+    const {reports,latestProgress,total}=await api('/club/reports',{code});
+    const list=byId('reports');list.replaceChildren();
+    const latest=reports[0];
+    const progress=latestProgress||reports.find(report=>Object.hasOwn(labels,report.status));
+    byId('latest').textContent=latest?dateFormat.format(latest.created_at):'Ingen endnu';
+    byId('total').textContent=String(total??reports.length);
+    byId('receipts').textContent=progress?String(progress.receipts):'Ikke delt';
+    byId('progressLabel').textContent=progress?labels[progress.status]+' · delt '+dateFormat.format(progress.created_at):'Jonas har endnu ikke delt sin fremgang.';
+    byId('martenSays').textContent=progress?'Præsidiet har modtaget Jonas’ situationsrapport. Ringmappen er ajourført.':latest?'En melding er journalført. Præsidiet afventer fortsat Jonas’ delte fremgang.':'Ingen fremgang uden journalføring. Ingen journalføring uden en mår.';
+    const milestones=byId('milestones');milestones.replaceChildren();
+    const rank=progress?stages.indexOf(progress.status):-1;
+    stages.slice(1).forEach((stage,index)=>{
+      const item=document.createElement('li');const text=document.createElement('span');const state=document.createElement('small');
+      const done=rank>=index+1;
+      text.textContent=(done?'☑ ':'☐ ')+labels[stage];state.textContent=done?'REGISTRERET':progress?.status==='watching'?'SAT I BERO':'IKKE DELT';
+      if(done)item.className='done';item.append(text,state);milestones.append(item);
+    });
+    for(const report of reports){
+      const item=document.createElement('li');const date=document.createElement('time');date.dateTime=new Date(report.created_at).toISOString();date.textContent=dateFormat.format(report.created_at);
+      const title=document.createElement('strong');title.textContent=Object.hasOwn(labels,report.status)?labels[report.status]:'Melding modtaget';item.append(date,title);
+      if(Object.hasOwn(labels,report.status)){const detail=document.createElement('p');detail.textContent=report.receipts+' kvitteringer registreret i appen · delt af Jonas';item.append(detail);}
+      list.append(item);
+    }
+    byId('checked').textContent='Senest hentet '+dateFormat.format(Date.now())+' · opdateres hvert minut, mens siden er åben.';
+    return reports.length?'Journalen er ajourført.':'Der er endnu ingen meldinger.';
+  }finally{refreshing=false;}
+}
+action('read','member','memberStatus',refresh);
+let sharedSnapshot=null;
+action('preview','author','authorStatus',async()=>{
+  let saved;try{saved=JSON.parse(localStorage.getItem('maartens-brokvagt-pages-v1')||'null')}catch{}
+  if(!saved||!Object.hasOwn(labels,saved.status)){byId('progressPreview').hidden=true;sharedSnapshot=null;return 'Ingen sagsstatus fundet. Åbn først Jonas’ app på denne enhed.';}
+  const receipts=new Set((Array.isArray(saved.seenDays)?saved.seenDays:[]).filter(day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day))).size;
+  sharedSnapshot={status:saved.status,receipts};
+  byId('previewText').textContent=labels[saved.status]+' · '+receipts+' kvitteringer i alt.';
+  byId('progressPreview').hidden=false;
+  return 'Kontrollér oplysningerne. Intet er delt endnu.';
 });
+action('shareProgress','author','authorStatus',async code=>{
+  if(!sharedSnapshot)throw new Error('Hent først din fremgang fra appen.');
+  const payload={...sharedSnapshot};
+  const pendingKey=reportKey+'-progress';
+  let pending;try{pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null')}catch{}
+  if(!pending||pending.status!==payload.status||pending.receipts!==payload.receipts)pending={id:random(),...payload};
+  sessionStorage.setItem(pendingKey,JSON.stringify(pending));
+  await api('/club/progress',{code,...pending});sessionStorage.removeItem(pendingKey);
+  sharedSnapshot=null;byId('progressPreview').hidden=true;
+  return 'Din fremgang er delt med madklubben.';
+});
+async function autoRefresh(){
+  if(document.hidden||byId('member').hidden)return;
+  const code=getCode('member');if(!code)return;
+  try{byId('memberStatus').textContent=await refresh(code)||''}catch(error){byId('memberStatus').textContent=error.message;}
+}
+window.addEventListener('hashchange',autoRefresh);
+document.addEventListener('visibilitychange',autoRefresh);
+setInterval(autoRefresh,60000);
+autoRefresh();
 action('on','member','memberStatus',async code=>{
   if(!supported)return 'Åbn Kontrolcentralen i en understøttet browser. På iPhone skal du føje siden til hjemmeskærmen først.';
   if(await Notification.requestPermission()!=='granted')return 'Notifikationer er slået fra i browseren.';
@@ -115,3 +169,4 @@ action('send','author','authorStatus',async code=>{
   return 'Din melding er sendt til madklubben.';
 });
 })();
+
