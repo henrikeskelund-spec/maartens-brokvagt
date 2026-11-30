@@ -11,9 +11,9 @@ const jobs=[];const ctx={waitUntil(p){jobs.push(p)}};
 const call=(path,body)=>worker.fetch(new Request('https://example.test/club/'+path,{method:'POST',headers:{Origin:env.APP_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify(body)}),env,ctx);
 test('private progress is author-only, validated, idempotent and retained beyond journal window',async()=>{
  assert.equal((await call('progress',{code:env.CLUB_MEMBER_LINK_CODE,id:'1'.repeat(64),status:'examined',receipts:4})).status,403);
- assert.equal((await call('progress',{code:env.CLUB_AUTHOR_LINK_CODE,id:'1'.repeat(64),status:'fiction',receipts:4})).status,400);
- assert.equal((await call('progress',{code:env.CLUB_AUTHOR_LINK_CODE,id:'1'.repeat(64),status:'examined',receipts:-1})).status,400);
- for(let i=0;i<2;i++)assert.equal((await call('progress',{code:env.CLUB_AUTHOR_LINK_CODE,id:'1'.repeat(64),status:'examined',receipts:4})).status,200);
+ assert.equal((await call('progress',{code:env.ENROLLMENT_CODE,id:'1'.repeat(64),status:'fiction',receipts:4})).status,400);
+ assert.equal((await call('progress',{code:env.ENROLLMENT_CODE,id:'1'.repeat(64),status:'examined',receipts:-1})).status,400);
+ for(let i=0;i<2;i++)assert.equal((await call('progress',{code:env.ENROLLMENT_CODE,id:'1'.repeat(64),status:'examined',receipts:4})).status,200);
  await Promise.all(jobs);
  for(let i=0;i<35;i++)db.prepare('INSERT INTO club_report VALUES (?,?)').run(i.toString(16).padStart(64,'0'),Date.now()+i+10);
  assert.equal((await call('reports',{code:env.CLUB_AUTHOR_LINK_CODE})).status,403);
@@ -26,6 +26,7 @@ test('private progress is author-only, validated, idempotent and retained beyond
 test('existing Jonas invitation permits automatic progress only',async()=>{
  assert.equal((await call('progress',{code:env.ENROLLMENT_CODE,id:'f'.repeat(64),status:'pending',receipts:0})).status,200);
  assert.equal((await call('reports',{code:env.ENROLLMENT_CODE})).status,403);
+ assert.equal((await call('progress',{code:env.CLUB_AUTHOR_LINK_CODE,id:'e'.repeat(64),status:'booked',receipts:1})).status,403);
  assert.equal((await call('report',{code:env.ENROLLMENT_CODE,id:'e'.repeat(64)})).status,403);
  await Promise.all(jobs);
 });
