@@ -45,7 +45,7 @@ async function club(req,env,ctx,path){
   let body;
   try{body=JSON.parse(raw)}catch{return reply(env,{error:'invalid_json'},400);}
   const author=['/club/report','/club/progress'].includes(path);
-  const codes=author?[env.CLUB_AUTHOR_CODE,env.CLUB_AUTHOR_LINK_CODE]:[env.CLUB_MEMBER_CODE,env.CLUB_MEMBER_LINK_CODE];
+  const codes=author?[env.CLUB_AUTHOR_CODE,env.CLUB_AUTHOR_LINK_CODE,...(path==='/club/progress'?[env.ENROLLMENT_CODE]:[])]:[env.CLUB_MEMBER_CODE,env.CLUB_MEMBER_LINK_CODE];
   if(typeof body?.code!=='string'||!tokenPattern.test(body.code))return reply(env,{error:'access_denied'},403);
   const incomingHash=await hashToken(body.code);
   const allowedHashes=await Promise.all(codes.filter(Boolean).map(hashToken));
