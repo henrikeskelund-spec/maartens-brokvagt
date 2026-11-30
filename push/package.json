@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --test schedule.test.mjs",
-    "deploy": "wrangler deploy",
+    "check": "node --test schedule.test.mjs club.test.mjs",
+    "deploy": "wrangler d1 execute brokkommission-push --remote --file=club.sql && wrangler deploy",
     "db:apply": "wrangler d1 execute brokkommission-push --remote --file=schema.sql"
   },
   "dependencies": {
@@ -14,3 +14,4 @@
     "wrangler": "^4.0.0"
   }
 }
+
