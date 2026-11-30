@@ -44,7 +44,7 @@ async function club(req,env,ctx,path){
   if(raw.length>8192)return reply(env,{error:'too_large'},413);
   let body;
   try{body=JSON.parse(raw)}catch{return reply(env,{error:'invalid_json'},400);}
-  const author=path==='/club/report';
+  const author=['/club/report','/club/progress'].includes(path);
   const codes=author?[env.CLUB_AUTHOR_CODE,env.CLUB_AUTHOR_LINK_CODE]:[env.CLUB_MEMBER_CODE,env.CLUB_MEMBER_LINK_CODE];
   if(typeof body?.code!=='string'||!tokenPattern.test(body.code))return reply(env,{error:'access_denied'},403);
   const incomingHash=await hashToken(body.code);
@@ -52,7 +52,11 @@ async function club(req,env,ctx,path){
   if(!allowedHashes.includes(incomingHash))return reply(env,{error:'access_denied'},403);
   if(author){
     if(typeof body.id!=='string'||!tokenPattern.test(body.id))return reply(env,{error:'invalid_id'},400);
-    const result=await env.DB.prepare('INSERT OR IGNORE INTO club_report(id,created_at) VALUES (?,?)').bind(body.id,Date.now()).run();
+    const progress=path==='/club/progress';
+    if(progress&&(!['pending','contacted','examined','hospital','booked','operated','fit','watching'].includes(body.status)||!Number.isSafeInteger(body.receipts)||body.receipts<0||body.receipts>100000))return reply(env,{error:'invalid_progress'},400);
+    const result=progress
+      ?await env.DB.prepare('INSERT OR IGNORE INTO club_progress(id,created_at,status,receipts) VALUES (?,?,?,?)').bind(body.id,Date.now(),body.status,body.receipts).run()
+      :await env.DB.prepare('INSERT OR IGNORE INTO club_report(id,created_at) VALUES (?,?)').bind(body.id,Date.now()).run();
     if(result.meta.changes){
       ctx.waitUntil((async()=>{
         const {results}=await env.DB.prepare('SELECT endpoint,token_hash,p256dh,auth FROM club_subscription LIMIT 12').all();
@@ -62,8 +66,10 @@ async function club(req,env,ctx,path){
     return reply(env,{ok:true});
   }
   if(path==='/club/reports'){
-    const {results}=await env.DB.prepare('SELECT created_at FROM club_report ORDER BY created_at DESC LIMIT 30').all();
-    return reply(env,{reports:results});
+    const {results}=await env.DB.prepare('SELECT created_at,NULL AS status,NULL AS receipts FROM club_report UNION ALL SELECT created_at,status,receipts FROM club_progress ORDER BY created_at DESC LIMIT 30').all();
+    const latestProgress=await env.DB.prepare('SELECT created_at,status,receipts FROM club_progress ORDER BY created_at DESC LIMIT 1').first();
+    const count=await env.DB.prepare('SELECT (SELECT COUNT(*) FROM club_report)+(SELECT COUNT(*) FROM club_progress) AS total').first();
+    return reply(env,{reports:results,latestProgress,total:count.total});
   }
   if(!['/club/subscribe','/club/unsubscribe'].includes(path))return reply(env,{error:'not_found'},404);
   if(typeof body.token!=='string'||!tokenPattern.test(body.token))return reply(env,{error:'invalid_token'},400);
@@ -128,3 +134,4 @@ export default {
  async fetch(req,env,ctx){try{return await handle(req,env,ctx)}catch{return reply(env,{error:'service_error'},500);}},
  async scheduled(event,env,ctx){const slot=slotFor(event.scheduledTime);if(slot)ctx.waitUntil(sendSlot(env,slot));}
 };
+
