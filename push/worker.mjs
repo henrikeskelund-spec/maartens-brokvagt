@@ -38,15 +38,18 @@ async function deliver(env,row,message,table){
 
 async function club(req,env,ctx,path){
   if(req.method!=='POST')return reply(env,{error:'not_found'},404);
-  if(!env.CLUB_MEMBER_CODE||!env.CLUB_AUTHOR_CODE)return reply(env,{error:'not_configured'},503);
+  if(!(env.CLUB_MEMBER_CODE||env.CLUB_MEMBER_LINK_CODE)||!(env.CLUB_AUTHOR_CODE||env.CLUB_AUTHOR_LINK_CODE))return reply(env,{error:'not_configured'},503);
   if(!req.headers.get('Content-Type')?.startsWith('application/json'))return reply(env,{error:'invalid_type'},415);
   const raw=await req.text();
   if(raw.length>8192)return reply(env,{error:'too_large'},413);
   let body;
   try{body=JSON.parse(raw)}catch{return reply(env,{error:'invalid_json'},400);}
   const author=path==='/club/report';
-  const code=author?env.CLUB_AUTHOR_CODE:env.CLUB_MEMBER_CODE;
-  if(typeof body?.code!=='string'||!tokenPattern.test(body.code)||await hashToken(body.code)!==await hashToken(code))return reply(env,{error:'access_denied'},403);
+  const codes=author?[env.CLUB_AUTHOR_CODE,env.CLUB_AUTHOR_LINK_CODE]:[env.CLUB_MEMBER_CODE,env.CLUB_MEMBER_LINK_CODE];
+  if(typeof body?.code!=='string'||!tokenPattern.test(body.code))return reply(env,{error:'access_denied'},403);
+  const incomingHash=await hashToken(body.code);
+  const allowedHashes=await Promise.all(codes.filter(Boolean).map(hashToken));
+  if(!allowedHashes.includes(incomingHash))return reply(env,{error:'access_denied'},403);
   if(author){
     if(typeof body.id!=='string'||!tokenPattern.test(body.id))return reply(env,{error:'invalid_id'},400);
     const result=await env.DB.prepare('INSERT OR IGNORE INTO club_report(id,created_at) VALUES (?,?)').bind(body.id,Date.now()).run();
