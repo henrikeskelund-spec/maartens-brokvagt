@@ -14,6 +14,7 @@ const invitation=()=>{try{return localStorage.getItem(inviteKey)||''}catch{retur
 let busy=false;
 function report(message){$('pushStatus').textContent=message}
 function paint(){
+ $('pushInvitationForm').hidden=Boolean(invitation());
  const state=read();
  $('pushEnable').disabled=busy||!supported()||!configured()||closed()||state.active===true||state.pending===true||!invitation();
  $('pushDisable').disabled=busy||(!state.active&&!state.pending&&!state.token);
@@ -21,7 +22,7 @@ function paint(){
  else if(!supported())report('Anvend en understøttet, installeret webapp. På iPhone: Føj til hjemmeskærm.');
  else if(state.pending)report('Afmelding afventer forbindelse. Der forsøges igen, når appen er online.');
  else if(closed())report('Korrespondancen er indstillet i medfør af den registrerede plan.');
- else if(!invitation())report('Korrespondanceaktivering kræver kommissionens personlige indbydelseslink.');
+ else if(!invitation())report('Indsæt dit personlige invitationslink nedenfor for at aktivere korrespondancen.');
  else if(state.active&&Notification.permission==='granted')report('OFFICIEL KORRESPONDANCE AKTIV · 09.00 / 13.00 / 18.00');
  else if(Notification.permission==='denied')report('Notifikationer er slået fra i telefonens indstillinger.');
  else report('KORRESPONDANCE IKKE AKTIVERET');
@@ -82,6 +83,18 @@ function reconcile(){
  if(state.pending||(state.active&&(closed()||(supported()&&Notification.permission!=='granted'))))void stop();
  else paint();
 }
+$('pushInvitationForm').addEventListener('submit',event=>{
+ event.preventDefault();
+ const field=$('pushInvitationLink');
+ try{
+  const url=new URL(field.value.trim());
+  const match=url.hash.match(/^#korrespondance=([A-Za-z0-9_-]{22,128})$/);
+  if(url.origin!==location.origin||url.pathname!==new URL('./',location.href).pathname||!match)throw new Error('invalid invitation');
+  localStorage.setItem(inviteKey,match[1]);
+  field.value='';
+  paint();
+ }catch{report('Linket kunne ikke gemmes. Kopiér hele dit personlige invitationslink og prøv igen.');}
+});
 $('pushEnable').addEventListener('click',start);
 $('pushDisable').addEventListener('click',stop);
 window.reconcileCorrespondence=reconcile;
