@@ -228,7 +228,7 @@ main{background:#e7e6da;background-image:repeating-linear-gradient(0deg,#2025180
  </form>
  <button type="button" class="btn green" id="pushEnable" disabled>AKTIVÉR OFFICIEL KORRESPONDANCE</button>
  <button type="button" class="btn outline" id="pushDisable" disabled>INDSTIL KORRESPONDANCEN</button>
- <p><a class="linkBtn" href="./kontrolcentral/#melding">Meld status til madklubben ›</a></p>
+ <p class="tiny">Din sagsstatus og antal kvitteringer deles automatisk med madklubben, når du opdaterer appen.</p><p class="tiny" id="progressSyncStatus" role="status"></p><p><a class="linkBtn" href="./kontrolcentral/#melding">Se og del fremgang med madklubben ›</a></p>
  <p class="tiny">Jf. præsidiets direktiv 04/1984.</p></div>
 </section>
 <div class="sectionHead"><strong>SUNDHEDSFAGLIGE OPLYSNINGER</strong></div>
@@ -324,12 +324,10 @@ function renderJournal(){
 
 function countStreak(date){const found=new Set(seenDays);const d=new Date(date.getFullYear(),date.getMonth(),date.getDate());if(!found.has(dayKey(d)))d.setDate(d.getDate()-1);let n=0;while(found.has(dayKey(d))){n++;d.setDate(d.getDate()-1)}return n;}
 function dailyShareMessage(date){const day=date.toLocaleDateString('da-DK',{day:'numeric',month:'long',year:'numeric'});return `DEN NATIONALE BROKKOMMISSION · JONAS-001\nMODTAGELSESPROTOKOL\n\nKammerat Jonas bekræfter modtagelse af dagens henvendelse, ${day}.\n\nMadklubbens præsidium kan journalføre dagens livstegn.\n\nMed kammeratlig hilsen\nJonas og Kammerat Mårten, kommissionsformand`;}
-function renderAcknowledgement(){const today=new Date();const seen=seenDays.includes(dayKey(today));setText('ackBadge',seen?'SET I DAG':'AFVENTER SVAR');setText('ackTitle',seen?'Kvittering journalført, {{NAVN}}.':'Jonas, kommissionen afventer en kvittering.');setText('ackBody',seen?'Du har kvitteret i dag. Du kan dele beskeden igen, hvis du ikke fik sendt den.':'Kvittér for dagens henvendelse og orientér madklubben. Delingen er frivillig.');setText('ackTotal',String(new Set(seenDays).size));setText('ackStreak',String(countStreak(today)));setText('ackButton',seen?'GENFREMSEND KVITTERING':'KVITTÉR FOR MODTAGELSE');el('ackDot').style.background=seen?'var(--green)':'var(--gold)';}
+function renderAcknowledgement(){const today=new Date();const seen=seenDays.includes(dayKey(today));setText('ackBadge',seen?'SET I DAG':'AFVENTER SVAR');setText('ackTitle',seen?'Kvittering journalført, {{NAVN}}.':'Jonas, kommissionen afventer en kvittering.');setText('ackBody',seen?'Du har kvitteret i dag. Kvitteringen sendes automatisk til madklubben.':'Kvittér for dagens henvendelse. Madklubben orienteres automatisk.');setText('ackTotal',String(new Set(seenDays).size));setText('ackStreak',String(countStreak(today)));setText('ackButton',seen?'GENFREMSEND KVITTERING':'KVITTÉR FOR MODTAGELSE');el('ackDot').style.background=seen?'var(--green)':'var(--gold)';}
 function showManualMessage(message){el('manualShare').classList.remove('hidden');el('messageText').value=message;}
 function acknowledgeAndShare(){const date=new Date();const key=dayKey(date);if(!seenDays.includes(key)){seenDays.push(key);save();}renderAcknowledgement();renderJournal();const message=dailyShareMessage(date);
- // Web Share kræver aktiv brugerhandling. Ingen skjult SMS eller fjernserver.
- if(navigator.share){navigator.share({title:'Dagens prik fra Mårten',text:message}).catch(()=>showManualMessage(message));}
- else showManualMessage(message);
+ window.dispatchEvent(new Event('brok-progress-changed'));
 }
 function currentFact(){const d=new Date();d.setDate(d.getDate()+demoOffset);return {fact:data.facts[d.getDate()-1],date:d};}
 function setText(id,value){el(id).textContent=String(value).replaceAll('{{NAVN}}',displayName);}
@@ -351,7 +349,7 @@ function renderStatus(){
  renderCase();renderNudge();renderMilestones();}
 function renderMilestones(){const list=el('milestoneList');if(!list)return;const rank=status==='watching'?-1:STATES.indexOf(status);list.replaceChildren();for(const [label,level] of [['Lægekonsultation',1],['Forundersøgelse',2],['Kontakt til hospital',3],['Operationsdato fastlagt',4],['Operation gennemført',5],['Tilbage i kampform',6]]){const row=document.createElement('div');row.className='milestone';const a=document.createElement('span');a.textContent=(rank>=level?'☑ ':'☐ ')+label;const b=document.createElement('b');b.textContent=rank>=level?'REGISTRERET':status==='watching'?'SAT I BERO':'AFVENTER';b.className=rank>=level?'complete':'waiting';row.append(a,b);list.append(row);}}
 function renderNudge(){const today=new Date().getDate(),days=caseDays();const extra=days>=14?' Tillægsdirektiv: Plenum har bevilget to ekstra stole, begge til formandens hale.':days>=7?' Tillægsdirektiv: En ekstra ringmappe er afsat i statsbudgettet.':'';const closing={booked:'Kammerat Jonas. Operationsdato registreret. Præsidiet har godkendt Brokfrihedsbeviset, afventer eksekvering.',operated:'Kammerat Jonas. Operationen er registreret. Restitution har forrang for samtlige produktionsmål.',fit:'Kammerat Jonas. Operativ genindsættelse registreret. Kommissionen henlægger sagen og vender tilbage til skoven.',watching:'Kammerat Jonas. Lægefaglig afventning registreret. Præsidiet respekterer aftalen.'};setText('martenSays',closing[status]||data.nudges[(nudgeIndex<0?today-1:nudgeIndex)%data.nudges.length]+extra);}
-function setStatus(next){if(!STATES.includes(next))return;const wasDone=planned(status);if(next!==status)statusEvents.push({date:dayKey(new Date()),status:next});status=next;const done=planned(next);if(done&&!wasDone)caseClosed=dayKey(new Date());if(!done&&wasDone){caseOpened=dayKey(new Date());caseClosed='';}save();renderStatus();renderJournal();window.reconcileCorrespondence?.();}
+function setStatus(next){if(!STATES.includes(next))return;const wasDone=planned(status);if(next!==status)statusEvents.push({date:dayKey(new Date()),status:next});status=next;const done=planned(next);if(done&&!wasDone)caseClosed=dayKey(new Date());if(!done&&wasDone){caseOpened=dayKey(new Date());caseClosed='';}save();renderStatus();renderJournal();window.dispatchEvent(new Event('brok-progress-changed'));window.reconcileCorrespondence?.();}
 el('ackButton').onclick=acknowledgeAndShare;
 el('printCert').onclick=()=>{if(!planned(status))return;document.body.classList.add('printCertificate');try{window.print()}finally{document.body.classList.remove('printCertificate')}};
 el('copyMessage').onclick=async()=>{const msg=el('messageText').value;try{await navigator.clipboard.writeText(msg);setText('shareHint','Beskeden er kopieret. Indsæt den nu i madklubbens chat. Ingen besked er sendt automatisk.');}catch(error){el('messageText').focus();el('messageText').select();setText('shareHint','Markeret til kopiering. Kopiér teksten manuelt og indsæt den i madklubbens chat.');}};
@@ -417,5 +415,7 @@ try{const m=location.hash.match(/^#korrespondance=([A-Za-z0-9_-]{22,128})$/);if(
 </script>
 <script src="./push-config.js"></script>
 <script src="./push-client.js"></script>
+<script src="./progress-client.js"></script>
 </body>
 </html>
+
