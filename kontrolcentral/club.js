@@ -13,15 +13,14 @@ const inviteKeys={
 const temporaryCodes={};
 const showMode=()=>{
   const invitation=location.hash.match(/^#(madklub|melding)=([a-f0-9]{64})$/);
-  const writing=location.hash==='#melding'||invitation?.[1]==='melding';
-  const role=writing?'author':'member';
-  if(invitation){
+  const writing=false;
+  const role='member';
+  if(invitation?.[1]==='madklub'){
     temporaryCodes[role]=invitation[2];
     try{localStorage.setItem(inviteKeys[role],invitation[2]);}catch{}
     history.replaceState(null,'',location.pathname+location.search+(writing?'#melding':''));
   }
   const hasInvite=Boolean(getCode(role));
-  byId('author').hidden=!writing||!hasInvite;
   byId('member').hidden=writing||!hasInvite;
   byId('invitation').hidden=hasInvite;
   byId('invitationHelp').textContent=writing
@@ -109,27 +108,6 @@ async function refresh(code){
   }finally{refreshing=false;}
 }
 action('read','member','memberStatus',refresh);
-let sharedSnapshot=null;
-action('preview','author','authorStatus',async()=>{
-  let saved;try{saved=JSON.parse(localStorage.getItem('maartens-brokvagt-pages-v1')||'null')}catch{}
-  if(!saved||!Object.hasOwn(labels,saved.status)){byId('progressPreview').hidden=true;sharedSnapshot=null;return 'Ingen sagsstatus fundet. Åbn først Jonas’ app på denne enhed.';}
-  const receipts=new Set((Array.isArray(saved.seenDays)?saved.seenDays:[]).filter(day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day))).size;
-  sharedSnapshot={status:saved.status,receipts};
-  byId('previewText').textContent=labels[saved.status]+' · '+receipts+' kvitteringer i alt.';
-  byId('progressPreview').hidden=false;
-  return 'Kontrollér oplysningerne. Intet er delt endnu.';
-});
-action('shareProgress','author','authorStatus',async code=>{
-  if(!sharedSnapshot)throw new Error('Hent først din fremgang fra appen.');
-  const payload={...sharedSnapshot};
-  const pendingKey=reportKey+'-progress';
-  let pending;try{pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null')}catch{}
-  if(!pending||pending.status!==payload.status||pending.receipts!==payload.receipts)pending={id:random(),...payload};
-  sessionStorage.setItem(pendingKey,JSON.stringify(pending));
-  await api('/club/progress',{code,...pending});sessionStorage.removeItem(pendingKey);
-  sharedSnapshot=null;byId('progressPreview').hidden=true;
-  return 'Din fremgang er delt med madklubben.';
-});
 async function autoRefresh(){
   if(document.hidden||byId('member').hidden)return;
   const code=getCode('member');if(!code)return;
@@ -161,12 +139,4 @@ action('off','member','memberStatus',async code=>{
   localStorage.removeItem(tokenKey);
   return 'Notifikationer er slået fra på denne enhed.';
 });
-action('send','author','authorStatus',async code=>{
-  const id=sessionStorage.getItem(reportKey)||random();
-  sessionStorage.setItem(reportKey,id);
-  await api('/club/report',{code,id});
-  sessionStorage.removeItem(reportKey);
-  return 'Din melding er sendt til madklubben.';
-});
 })();
-
