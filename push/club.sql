@@ -9,3 +9,12 @@ CREATE TABLE IF NOT EXISTS club_subscription (
   p256dh TEXT NOT NULL,
   auth TEXT NOT NULL
 );
+
+
+CREATE TABLE IF NOT EXISTS club_progress (
+ id TEXT PRIMARY KEY,
+ created_at INTEGER NOT NULL,
+ status TEXT NOT NULL,
+ receipts INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS club_progress_created_at ON club_progress(created_at);
