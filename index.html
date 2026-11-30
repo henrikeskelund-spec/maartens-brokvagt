@@ -221,6 +221,11 @@ main{background:#e7e6da;background-image:repeating-linear-gradient(0deg,#2025180
  <p class="baseText">Korrespondancefrekvensen er fastlagt af præsidiet og kan ikke ændres administrativt.</p>
  <div class="milestone"><span>09.00 · Morgendirektiv</span><b>FASTLAGT</b></div><div class="milestone"><span>13.00 · Implementeringskontrol</span><b>FASTLAGT</b></div><div class="milestone"><span>18.00 · Aftenrapport</span><b>FASTLAGT</b></div>
  <p id="pushStatus" class="baseText" role="status" aria-live="polite">Korrespondancekontoret afventer idriftsættelse.</p>
+ <form id="pushInvitationForm" hidden>
+ <label for="pushInvitationLink">Dit personlige invitationslink</label>
+ <input id="pushInvitationLink" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" required style="box-sizing:border-box;width:100%;min-height:48px;margin:8px 0;padding:10px;font:inherit">
+ <button type="submit" class="btn outline">GEM INVITATION</button>
+ </form>
  <button type="button" class="btn green" id="pushEnable" disabled>AKTIVÉR OFFICIEL KORRESPONDANCE</button>
  <button type="button" class="btn outline" id="pushDisable" disabled>INDSTIL KORRESPONDANCEN</button>
  <p class="tiny">Jf. præsidiets direktiv 04/1984.</p></div>
