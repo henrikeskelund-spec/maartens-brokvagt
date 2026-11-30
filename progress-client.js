@@ -7,7 +7,7 @@ const states=['pending','contacted','examined','hospital','booked','operated','f
 let busy=false;
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}};
 function code(){
-  try{return [localStorage.getItem('brokkommission-club-author-invite'),localStorage.getItem('brokkommission-correspondence-invitation')].find(value=>/^[a-f0-9]{64}$/.test(value||''))||''}catch{return ''}
+  try{return [localStorage.getItem('brokkommission-correspondence-invitation')].find(value=>/^[a-f0-9]{64}$/.test(value||''))||''}catch{return ''}
 }
 function show(text){const field=document.getElementById('progressSyncStatus');if(field)field.textContent=text;}
 function snapshot(){
@@ -15,6 +15,7 @@ function snapshot(){
   return {status:state.status,receipts:new Set((Array.isArray(state.seenDays)?state.seenDays:[]).filter(day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day))).size};
 }
 function capture(){
+  if(!code()){show('Automatisk deling afventer dit personlige invitationslink.');return;}
   const value=snapshot();if(!value)return;
   const fingerprint=JSON.stringify(value);const queue=read(queueKey,[]);
   const last=queue.length?queue[queue.length-1].fingerprint:read(sentKey,'');

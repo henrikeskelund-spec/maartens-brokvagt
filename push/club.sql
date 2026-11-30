@@ -18,3 +18,6 @@ CREATE TABLE IF NOT EXISTS club_progress (
  receipts INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS club_progress_created_at ON club_progress(created_at);
+
+-- Remove the exact development-browser test snapshot, not Jonas' updates.
+DELETE FROM club_progress WHERE created_at=1796057132557 AND status='pending' AND receipts=0;

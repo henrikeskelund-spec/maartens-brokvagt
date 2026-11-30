@@ -10,5 +10,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
  fail=false;listeners.online();await settle();assert.equal(calls[1].id,calls[0].id);assert.equal(JSON.parse(storage.get('brokkommission-progress-outbox-v1')).length,0);
  timer();await settle();assert.equal(calls.length,2);
  storage.set('maartens-brokvagt-pages-v1',JSON.stringify({status:'hospital',seenDays:['2026-11-30']}));listeners['brok-progress-changed']();await settle();assert.equal(calls.length,3);assert.equal(calls[2].status,'hospital');assert.notEqual(calls[2].id,calls[1].id);
+ storage.delete('brokkommission-correspondence-invitation');storage.set('brokkommission-club-author-invite','b'.repeat(64));
+ vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../progress-client.js'),'utf8'),context);await settle();assert.equal(calls.length,3);
  console.log('PASS: automatic sync, unique receipts, offline retry keeps id, unchanged state sends nothing, changed status sends once');
 })();
