@@ -1,6 +1,6 @@
 // Version 4.1. Network-first navigation, offline fallback. No analytics.
-const CACHE='maartens-brokvagt-v43-fremgang';
-const FILES=['./','./index.html','./manifest.webmanifest','./assets/icon.svg','./push-client.js','./push-config.js'];
+const CACHE='maartens-brokvagt-v44-automatisk-fremgang';
+const FILES=['./','./index.html','./manifest.webmanifest','./assets/icon.svg','./push-client.js','./push-config.js','./progress-client.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('maartens-brokvagt-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{const req=event.request;if(req.method!=='GET'||new URL(req.url).origin!==self.location.origin)return;
